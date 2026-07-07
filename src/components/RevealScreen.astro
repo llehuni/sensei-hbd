@@ -189,6 +189,134 @@
     { text: 'Joyeux anniversaire, Sensei.', class: 'r-line final' },
   ];
 
+  const NOTE_FREQUENCIES = {
+    C4: 261.63,
+    D4: 293.66,
+    E4: 329.63,
+    F4: 349.23,
+    G4: 392.00,
+    A4: 440.00,
+    B4: 493.88,
+    C5: 523.25,
+    D5: 587.33,
+    E5: 659.25,
+    F5: 698.46,
+    G5: 783.99,
+  };
+
+  const BIRTHDAY_MELODY = [
+    { note: 'G4', beats: 0.75 },
+    { note: 'G4', beats: 0.25 },
+    { note: 'A4', beats: 1 },
+    { note: 'G4', beats: 1 },
+    { note: 'C5', beats: 1 },
+    { note: 'B4', beats: 2 },
+    { note: null, beats: 0.35 },
+    { note: 'G4', beats: 0.75 },
+    { note: 'G4', beats: 0.25 },
+    { note: 'A4', beats: 1 },
+    { note: 'G4', beats: 1 },
+    { note: 'D5', beats: 1 },
+    { note: 'C5', beats: 2 },
+    { note: null, beats: 0.35 },
+    { note: 'G4', beats: 0.75 },
+    { note: 'G4', beats: 0.25 },
+    { note: 'G5', beats: 1 },
+    { note: 'E5', beats: 1 },
+    { note: 'C5', beats: 1 },
+    { note: 'B4', beats: 1 },
+    { note: 'A4', beats: 2 },
+    { note: null, beats: 0.35 },
+    { note: 'F5', beats: 0.75 },
+    { note: 'F5', beats: 0.25 },
+    { note: 'E5', beats: 1 },
+    { note: 'C5', beats: 1 },
+    { note: 'D5', beats: 1 },
+    { note: 'C5', beats: 2.4 },
+  ];
+
+  let birthdayAudioContext;
+  let birthdaySongPlayed = false;
+
+  function getBirthdayAudioContext() {
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) return null;
+
+    if (!birthdayAudioContext) {
+      birthdayAudioContext = new AudioContextCtor();
+    }
+
+    return birthdayAudioContext;
+  }
+
+  function unlockBirthdayAudio() {
+    const context = getBirthdayAudioContext();
+    if (!context || context.state !== 'suspended') return;
+
+    context.resume().catch(() => {});
+  }
+
+  function scheduleBirthdayNote(context, masterGain, startAt, frequency, duration) {
+    const oscillator = context.createOscillator();
+    const noteGain = context.createGain();
+
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, startAt);
+
+    noteGain.gain.setValueAtTime(0.0001, startAt);
+    noteGain.gain.exponentialRampToValueAtTime(0.18, startAt + 0.03);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+    oscillator.connect(noteGain);
+    noteGain.connect(masterGain);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + duration + 0.03);
+  }
+
+  async function playBirthdaySong() {
+    if (birthdaySongPlayed) return;
+
+    const context = getBirthdayAudioContext();
+    if (!context) return;
+
+    try {
+      if (context.state === 'suspended') {
+        await context.resume();
+      }
+    } catch {
+      return;
+    }
+
+    if (context.state !== 'running') return;
+
+    birthdaySongPlayed = true;
+
+    const beatDuration = 0.42;
+    const masterGain = context.createGain();
+    let cursor = context.currentTime + 0.08;
+
+    masterGain.gain.setValueAtTime(0.0001, cursor);
+    masterGain.gain.exponentialRampToValueAtTime(0.75, cursor + 0.25);
+    masterGain.connect(context.destination);
+
+    for (const item of BIRTHDAY_MELODY) {
+      const duration = item.beats * beatDuration;
+      const frequency = item.note ? NOTE_FREQUENCIES[item.note] : null;
+
+      if (frequency) {
+        scheduleBirthdayNote(context, masterGain, cursor, frequency, duration * 0.9);
+      }
+
+      cursor += duration;
+    }
+
+    masterGain.gain.setValueAtTime(0.75, cursor - 0.4);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, cursor + 0.4);
+  }
+
+  document.addEventListener('pointerdown', unlockBirthdayAudio, { once: true, passive: true });
+  document.addEventListener('keydown', unlockBirthdayAudio, { once: true });
+
   async function runReveal() {
     const silence = document.getElementById('reveal-silence');
     const titleEl = document.getElementById('reveal-title');
@@ -212,6 +340,7 @@
       duration: 10000,
       container: document.getElementById('phase-reveal'),
     });
+    playBirthdaySong();
 
     // Phase C: Show title
     titleEl.classList.remove('hidden');
