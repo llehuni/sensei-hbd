@@ -1,0 +1,456 @@
+---
+/**
+ * Phase 5 — WhatsApp-Style Status Viewer
+ * Faithful reproduction of WhatsApp status behavior:
+ * - Segmented progress bar
+ * - Auto-advance
+ * - Left/right tap navigation
+ * - Hold/long-press to pause
+ * - Full-screen immersive display
+ */
+---
+
+<section id="phase-status" class="phase" aria-label="Cadeau — Statuts">
+  <div class="status-viewer" id="status-viewer">
+    <!-- Progress bars at top -->
+    <div class="status-progress-bar" id="status-progress-bar">
+      <div class="status-segment" data-index="0">
+        <div class="status-segment__fill" id="segment-fill-0"></div>
+      </div>
+      <div class="status-segment" data-index="1">
+        <div class="status-segment__fill" id="segment-fill-1"></div>
+      </div>
+      <div class="status-segment" data-index="2">
+        <div class="status-segment__fill" id="segment-fill-2"></div>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="status-header">
+      <button class="status-close" id="status-close" type="button" aria-label="Fermer">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Image container -->
+    <div class="status-image-container" id="status-image-container">
+      <img class="status-image" id="status-image" src="" alt="Photo statut" />
+      <img class="status-image status-image--next" id="status-image-next" src="" alt="" />
+    </div>
+
+    <!-- Caption overlay -->
+    <div class="status-caption-overlay">
+      <p class="status-caption" id="status-caption"></p>
+    </div>
+
+    <!-- Touch areas -->
+    <div class="status-touch-left" id="touch-left" aria-label="Statut précédent"></div>
+    <div class="status-touch-right" id="touch-right" aria-label="Statut suivant"></div>
+  </div>
+</section>
+
+<style>
+  #phase-status {
+    padding: 0;
+    background: #000;
+  }
+
+  #phase-status.active {
+    display: flex;
+  }
+
+  .status-viewer {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Progress segments */
+  .status-progress-bar {
+    display: flex;
+    gap: 3px;
+    padding: 8px 8px 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+  }
+
+  .status-segment {
+    flex: 1;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .status-segment__fill {
+    height: 100%;
+    width: 0%;
+    background: #fff;
+    border-radius: 2px;
+    transition: none;
+  }
+
+  .status-segment__fill.complete {
+    width: 100%;
+  }
+
+  .status-segment__fill.empty {
+    width: 0%;
+  }
+
+  /* Header */
+  .status-header {
+    position: absolute;
+    top: 18px;
+    right: 12px;
+    z-index: 11;
+  }
+
+  .status-close {
+    background: rgba(0, 0, 0, 0.3);
+    border: none;
+    color: #fff;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s;
+    backdrop-filter: blur(4px);
+  }
+
+  .status-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* Image */
+  .status-image-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .status-image {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    transition: opacity 0.3s ease;
+    z-index: 1;
+  }
+
+  .status-image--next {
+    opacity: 0;
+    z-index: 0;
+  }
+
+  /* Caption */
+  .status-caption-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7) 40%, rgba(0, 0, 0, 0.85));
+    padding: 60px 20px 30px;
+    pointer-events: none;
+  }
+
+  .status-caption {
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+    text-align: center;
+    max-width: 500px;
+    margin: 0 auto;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Touch areas (left / right halves) */
+  .status-touch-left,
+  .status-touch-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 8;
+    cursor: pointer;
+  }
+
+  .status-touch-left {
+    left: 0;
+    width: 35%;
+  }
+
+  .status-touch-right {
+    right: 0;
+    width: 65%;
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .status-caption {
+      font-size: var(--font-size-xs);
+      padding-bottom: env(safe-area-inset-bottom, 10px);
+    }
+  }
+</style>
+
+<script>
+  // Status data — user should replace photos and captions
+  const STATUSES = [
+    {
+      image: '/photos/status-1.png',
+      caption: 'Le début d\'une aventure incroyable 🚀',
+    },
+    {
+      image: '/photos/status-2.png',
+      caption: 'Chaque leçon est un cadeau que tu nous offres 🎓',
+    },
+    {
+      image: '/photos/status-3.png',
+      caption: 'Merci pour tout, Sensei. Joyeux anniversaire ! 🎂',
+    },
+  ];
+
+  const STATUS_DURATION = 5000; // 5 seconds per status
+  const TICK_INTERVAL = 30; // ~33fps for smooth progress
+
+  let currentIndex = 0;
+  let progress = 0; // 0 to 1
+  let isPaused = false;
+  let tickTimer = null;
+
+  // DOM refs
+  let imageEl, imageNextEl, captionEl, segmentFills;
+
+  function initStatusRefs() {
+    imageEl = document.getElementById('status-image');
+    imageNextEl = document.getElementById('status-image-next');
+    captionEl = document.getElementById('status-caption');
+    segmentFills = [
+      document.getElementById('segment-fill-0'),
+      document.getElementById('segment-fill-1'),
+      document.getElementById('segment-fill-2'),
+    ];
+  }
+
+  function updateSegments() {
+    segmentFills.forEach((fill, i) => {
+      if (i < currentIndex) {
+        fill.style.width = '100%';
+      } else if (i === currentIndex) {
+        fill.style.width = `${progress * 100}%`;
+      } else {
+        fill.style.width = '0%';
+      }
+    });
+  }
+
+  function showStatus(index, direction = 'next') {
+    if (index < 0 || index >= STATUSES.length) return;
+
+    currentIndex = index;
+    progress = 0;
+    const status = STATUSES[index];
+
+    // Crossfade images
+    imageNextEl.src = status.image;
+    imageNextEl.style.opacity = '1';
+    imageNextEl.style.zIndex = '2';
+    imageEl.style.opacity = '0';
+
+    // After transition, swap
+    setTimeout(() => {
+      imageEl.src = status.image;
+      imageEl.style.opacity = '1';
+      imageEl.style.zIndex = '1';
+      imageNextEl.style.opacity = '0';
+      imageNextEl.style.zIndex = '0';
+    }, 350);
+
+    // Update caption
+    captionEl.textContent = status.caption;
+
+    // Update segments
+    updateSegments();
+  }
+
+  function startTicking() {
+    stopTicking();
+    tickTimer = setInterval(() => {
+      if (isPaused) return;
+
+      progress += TICK_INTERVAL / STATUS_DURATION;
+
+      if (progress >= 1) {
+        progress = 1;
+        updateSegments();
+
+        // Next status
+        if (currentIndex < STATUSES.length - 1) {
+          showStatus(currentIndex + 1);
+        } else {
+          // End — loop back or stop
+          stopTicking();
+          // Optional: close or loop
+        }
+        return;
+      }
+
+      updateSegments();
+    }, TICK_INTERVAL);
+  }
+
+  function stopTicking() {
+    clearInterval(tickTimer);
+    tickTimer = null;
+  }
+
+  function goNext() {
+    if (currentIndex < STATUSES.length - 1) {
+      showStatus(currentIndex + 1, 'next');
+      progress = 0;
+    }
+  }
+
+  function goPrev() {
+    if (progress > 0.15) {
+      // Reset current
+      progress = 0;
+      updateSegments();
+    } else if (currentIndex > 0) {
+      showStatus(currentIndex - 1, 'prev');
+    }
+  }
+
+  function pause() {
+    isPaused = true;
+  }
+
+  function resume() {
+    isPaused = false;
+  }
+
+  function setupStatusListeners() {
+    const touchLeft = document.getElementById('touch-left');
+    const touchRight = document.getElementById('touch-right');
+    const closeBtn = document.getElementById('status-close');
+
+    // Click navigation
+    touchLeft.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goPrev();
+    });
+
+    touchRight.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goNext();
+    });
+
+    // Long press / hold to pause (mouse)
+    let holdTimeout = null;
+    let isHolding = false;
+
+    function startHold(e) {
+      holdTimeout = setTimeout(() => {
+        isHolding = true;
+        pause();
+      }, 200);
+    }
+
+    function endHold(e) {
+      clearTimeout(holdTimeout);
+      if (isHolding) {
+        isHolding = false;
+        resume();
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+
+    // Mouse events
+    touchLeft.addEventListener('mousedown', startHold);
+    touchLeft.addEventListener('mouseup', endHold);
+    touchLeft.addEventListener('mouseleave', endHold);
+    touchRight.addEventListener('mousedown', startHold);
+    touchRight.addEventListener('mouseup', endHold);
+    touchRight.addEventListener('mouseleave', endHold);
+
+    // Touch events
+    touchLeft.addEventListener('touchstart', startHold, { passive: true });
+    touchLeft.addEventListener('touchend', endHold);
+    touchLeft.addEventListener('touchcancel', endHold);
+    touchRight.addEventListener('touchstart', startHold, { passive: true });
+    touchRight.addEventListener('touchend', endHold);
+    touchRight.addEventListener('touchcancel', endHold);
+
+    // Prevent click when hold released
+    [touchLeft, touchRight].forEach(el => {
+      el.addEventListener('click', (e) => {
+        if (isHolding) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    });
+
+    // Close button
+    closeBtn.addEventListener('click', () => {
+      stopTicking();
+      // Return to reveal screen
+      window.dispatchEvent(new CustomEvent('status:close'));
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      const phase = document.getElementById('phase-status');
+      if (!phase || !phase.classList.contains('active')) return;
+
+      if (e.key === 'ArrowLeft') goPrev();
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'Escape') {
+        stopTicking();
+        window.dispatchEvent(new CustomEvent('status:close'));
+      }
+    });
+  }
+
+  // Preload images
+  function preloadImages() {
+    STATUSES.forEach(s => {
+      const img = new Image();
+      img.src = s.image;
+    });
+  }
+
+  window.statusViewer = {
+    start() {
+      initStatusRefs();
+      setupStatusListeners();
+      preloadImages();
+      showStatus(0);
+      startTicking();
+    },
+    stop() {
+      stopTicking();
+    },
+  };
+</script>

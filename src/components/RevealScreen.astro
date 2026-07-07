@@ -1,0 +1,256 @@
+---
+/**
+ * Phase 4 — Reveal Screen
+ * Confetti + birthday message + typewriter animation + gift button.
+ */
+---
+
+<section id="phase-reveal" class="phase" aria-label="Surprise">
+  <div class="reveal-container" id="reveal-container">
+    <!-- Confetti canvas injected here by JS -->
+
+    <!-- Blinking cursor during silence -->
+    <div class="reveal-silence" id="reveal-silence">
+      <span class="cursor cursor--cyan" aria-hidden="true"></span>
+    </div>
+
+    <!-- Title -->
+    <div class="reveal-title hidden" id="reveal-title" aria-live="polite">
+      <span class="reveal-emoji">🎉</span>
+      <h1 class="reveal-heading">JOYEUX ANNIVERSAIRE SENSEI</h1>
+      <span class="reveal-emoji">🎉</span>
+    </div>
+
+    <!-- Message -->
+    <div class="reveal-message hidden" id="reveal-message" aria-live="polite">
+      <div id="reveal-lines"></div>
+    </div>
+
+    <!-- Gift button -->
+    <div class="reveal-cta hidden" id="reveal-cta">
+      <button id="btn-gift" class="btn btn--gold btn--large" type="button">
+        <span>🎁</span>
+        Voir le cadeau
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  #phase-reveal {
+    background: var(--bg-deep);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .reveal-container {
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    text-align: center;
+    padding: var(--space-xl);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Silence cursor */
+  .reveal-silence {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100px;
+  }
+
+  .reveal-silence .cursor {
+    width: 12px;
+    height: 24px;
+  }
+
+  /* Title */
+  .reveal-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+    flex-wrap: wrap;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 1.2s ease, transform 1s var(--ease-spring);
+  }
+
+  .reveal-title.visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .reveal-emoji {
+    font-size: 2.5rem;
+  }
+
+  .reveal-heading {
+    font-size: var(--font-size-2xl);
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--green), var(--cyan), var(--gold));
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+  }
+
+  /* Message */
+  .reveal-message {
+    margin-top: var(--space-2xl);
+    text-align: left;
+    max-width: 560px;
+    margin-left: auto;
+    margin-right: auto;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  .reveal-message.visible {
+    opacity: 1;
+  }
+
+  #reveal-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  #reveal-lines :global(.r-line) {
+    font-size: var(--font-size-base);
+    line-height: 2;
+    color: var(--text-secondary);
+    min-height: 1.4em;
+  }
+
+  #reveal-lines :global(.r-line.emphasis) {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  #reveal-lines :global(.r-line.final) {
+    color: var(--green);
+    font-weight: 600;
+    font-size: var(--font-size-lg);
+    margin-top: var(--space-md);
+  }
+
+  /* CTA */
+  .reveal-cta {
+    margin-top: var(--space-2xl);
+    opacity: 0;
+    transform: translateY(15px);
+    transition: opacity 0.8s ease, transform 0.8s var(--ease-out);
+  }
+
+  .reveal-cta.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  #btn-gift {
+    font-size: var(--font-size-base);
+    padding: var(--space-md) var(--space-2xl);
+  }
+
+  @media (max-width: 480px) {
+    .reveal-emoji {
+      font-size: 1.8rem;
+    }
+
+    .reveal-heading {
+      font-size: var(--font-size-xl);
+    }
+
+    .reveal-container {
+      padding: var(--space-md);
+    }
+  }
+</style>
+
+<script>
+  import { typewrite, delay } from '../scripts/typewriter.js';
+  import { launchConfetti } from '../scripts/confetti.js';
+
+  const MESSAGE_LINES = [
+    { text: 'Ce défi n\'a jamais été conçu pour tester tes connaissances.', class: 'r-line' },
+    { text: '', class: 'r-line' },
+    { text: 'Parce que celles-ci sont déjà reconnues depuis longtemps.', class: 'r-line' },
+    { text: '', class: 'r-line' },
+    { text: 'Aujourd\'hui, ce n\'était pas toi qui devais répondre aux questions.', class: 'r-line emphasis' },
+    { text: '', class: 'r-line' },
+    { text: 'Aujourd\'hui, c\'était notre manière de te remercier.', class: 'r-line emphasis' },
+    { text: '', class: 'r-line' },
+    { text: 'Merci pour tout ce que tu transmets.', class: 'r-line' },
+    { text: '', class: 'r-line' },
+    { text: 'Joyeux anniversaire, Sensei.', class: 'r-line final' },
+  ];
+
+  async function runReveal() {
+    const silence = document.getElementById('reveal-silence');
+    const titleEl = document.getElementById('reveal-title');
+    const messageEl = document.getElementById('reveal-message');
+    const linesContainer = document.getElementById('reveal-lines');
+    const ctaEl = document.getElementById('reveal-cta');
+    const revealContainer = document.getElementById('reveal-container');
+
+    // Phase A: Silence — just blinking cursor (2s)
+    await delay(2500);
+
+    // Phase B: Hide cursor, start confetti
+    silence.style.transition = 'opacity 0.5s';
+    silence.style.opacity = '0';
+    await delay(600);
+    silence.style.display = 'none';
+
+    // Launch confetti
+    const confettiInstance = launchConfetti({
+      particleCount: 200,
+      duration: 10000,
+      container: document.getElementById('phase-reveal'),
+    });
+
+    // Phase C: Show title
+    titleEl.classList.remove('hidden');
+    await delay(50);
+    titleEl.classList.add('visible');
+    await delay(2500);
+
+    // Phase D: Typewrite message
+    messageEl.classList.remove('hidden');
+    await delay(50);
+    messageEl.classList.add('visible');
+
+    for (const line of MESSAGE_LINES) {
+      if (!line.text) {
+        const spacer = document.createElement('div');
+        spacer.className = line.class;
+        spacer.innerHTML = '&nbsp;';
+        linesContainer.appendChild(spacer);
+        await delay(300);
+        continue;
+      }
+
+      const div = document.createElement('div');
+      div.className = line.class;
+      linesContainer.appendChild(div);
+      await typewrite(div, line.text, 40);
+      await delay(600);
+    }
+
+    // Phase E: Show gift button
+    await delay(1200);
+    ctaEl.classList.remove('hidden');
+    await delay(50);
+    ctaEl.classList.add('visible');
+  }
+
+  window.revealScreen = {
+    start() {
+      return runReveal();
+    },
+  };
+</script>

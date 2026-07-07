@@ -1,0 +1,27 @@
+---
+interface Props {
+  title?: string;
+  id?: string;
+}
+
+const { title = 'user@quiz-master:~$', id = '' } = Astro.props;
+---
+
+<div class="terminal-window" id={id}>
+  <div class="terminal-header">
+    <div class="terminal-dots">
+      <span class="terminal-dot terminal-dot--red"></span>
+      <span class="terminal-dot terminal-dot--yellow"></span>
+      <span class="terminal-dot terminal-dot--green"></span>
+    </div>
+    <span class="terminal-title">{title}</span>
+    <div class="terminal-dots" style="visibility: hidden;">
+      <span class="terminal-dot"></span>
+      <span class="terminal-dot"></span>
+      <span class="terminal-dot"></span>
+    </div>
+  </div>
+  <div class="terminal-body">
+    <slot />
+  </div>
+</div>

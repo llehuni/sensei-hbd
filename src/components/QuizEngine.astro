@@ -1,0 +1,673 @@
+---
+/**
+ * Phase 2 — Quiz Engine
+ * Timed quiz with 9 real questions, progress bar, domain tags, and answer feedback.
+ */
+---
+
+<section id="phase-quiz" class="phase" aria-label="Quiz">
+  <div class="container">
+    <div class="terminal-window">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <span class="terminal-dot terminal-dot--red"></span>
+          <span class="terminal-dot terminal-dot--yellow"></span>
+          <span class="terminal-dot terminal-dot--green"></span>
+        </div>
+        <span class="terminal-title">quiz-master — défi en cours</span>
+        <div class="terminal-dots" style="visibility: hidden;">
+          <span class="terminal-dot"></span>
+          <span class="terminal-dot"></span>
+          <span class="terminal-dot"></span>
+        </div>
+      </div>
+      <div class="terminal-body quiz-body">
+        <!-- Top bar: timer + progress -->
+        <div class="quiz-topbar">
+          <div class="quiz-timer" id="quiz-timer" aria-live="polite">
+            <span class="quiz-timer__icon">⏱</span>
+            <span class="quiz-timer__value" id="timer-display">05:00</span>
+          </div>
+          <div class="quiz-progress-info">
+            <span id="progress-text" class="quiz-progress-text">Question 1 / 10</span>
+          </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="progress-bar quiz-progress-bar">
+          <div class="progress-bar__fill" id="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div id="quiz-content-wrap">
+          <!-- Question area -->
+          <div class="quiz-question-area" id="question-area">
+            <div class="quiz-domain">
+              <span class="tag" id="question-domain">Linux</span>
+            </div>
+            <p class="quiz-question" id="question-text"></p>
+            <span class="cursor" id="question-cursor" aria-hidden="true"></span>
+          </div>
+
+          <!-- Options -->
+          <div class="quiz-options" id="quiz-options" role="group" aria-label="Options de réponse">
+            <button class="option-btn" data-index="0" type="button">
+              <span class="option-key">1</span>
+              <span class="option-text"></span>
+            </button>
+            <button class="option-btn" data-index="1" type="button">
+              <span class="option-key">2</span>
+              <span class="option-text"></span>
+            </button>
+            <button class="option-btn" data-index="2" type="button">
+              <span class="option-key">3</span>
+              <span class="option-text"></span>
+            </button>
+            <button class="option-btn" data-index="3" type="button">
+              <span class="option-key">4</span>
+              <span class="option-text"></span>
+            </button>
+          </div>
+
+          <!-- Input Answer Area -->
+          <div class="quiz-input-area hidden" id="quiz-input-area">
+            <div class="input-field-wrap">
+              <span class="prompt-arrow">&gt;</span>
+              <input type="text" id="quiz-answer-input" class="quiz-answer-input" autocomplete="off" spellcheck="false" placeholder="..." />
+            </div>
+            <div class="input-actions">
+              <button id="btn-submit-answer" class="btn btn--primary" type="button">Valider</button>
+              <span class="attempts-indicator" id="attempts-indicator"></span>
+            </div>
+          </div>
+
+          <!-- Feedback area -->
+          <div class="quiz-feedback hidden" id="quiz-feedback" aria-live="assertive">
+            <span id="feedback-icon"></span>
+            <span id="feedback-text"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .quiz-body {
+    padding: 1.5rem 2rem 2rem;
+  }
+
+  /* Top bar */
+  .quiz-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-md);
+  }
+
+  .quiz-timer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    color: var(--cyan);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .quiz-timer__icon {
+    font-size: 1em;
+  }
+
+  .quiz-timer.warning {
+    color: var(--yellow);
+  }
+
+  .quiz-timer.danger {
+    color: var(--red);
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  .quiz-timer.paused {
+    color: var(--yellow);
+  }
+
+  .quiz-progress-text {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .quiz-progress-bar {
+    margin-bottom: var(--space-lg);
+  }
+
+  /* Question */
+  .quiz-question-area {
+    margin-bottom: var(--space-lg);
+    min-height: 80px;
+  }
+
+  .quiz-domain {
+    margin-bottom: var(--space-sm);
+  }
+
+  .quiz-question {
+    font-size: var(--font-size-base);
+    line-height: 1.7;
+    color: var(--text-primary);
+    display: inline;
+  }
+
+  #question-cursor {
+    vertical-align: text-bottom;
+  }
+
+  /* Options */
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-lg);
+  }
+
+  .quiz-options.locked .option-btn {
+    pointer-events: none;
+  }
+
+  .option-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-overlay);
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    margin-right: var(--space-sm);
+    flex-shrink: 0;
+    transition: all var(--duration-fast);
+  }
+
+  .option-btn:hover .option-key {
+    background: var(--cyan-dim);
+    color: #fff;
+  }
+
+  .option-btn.correct .option-key {
+    background: var(--green);
+    color: #fff;
+  }
+
+  .option-btn.wrong .option-key {
+    background: var(--red);
+    color: #fff;
+  }
+
+  .option-text {
+    flex: 1;
+  }
+
+  .option-btn {
+    display: flex;
+    align-items: center;
+    opacity: 0;
+    transform: translateX(20px);
+    animation: slideInRight var(--duration-normal) var(--ease-out) forwards;
+  }
+
+  .option-btn:nth-child(1) { animation-delay: 0.05s; }
+  .option-btn:nth-child(2) { animation-delay: 0.1s; }
+  .option-btn:nth-child(3) { animation-delay: 0.15s; }
+  .option-btn:nth-child(4) { animation-delay: 0.2s; }
+
+  /* Feedback */
+  .quiz-feedback {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+
+  .quiz-feedback.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .quiz-feedback.correct-feedback {
+    background: rgba(63, 185, 80, 0.1);
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+  }
+
+  .quiz-feedback.wrong-feedback {
+    background: rgba(248, 81, 73, 0.1);
+    border: 1px solid var(--red-dim);
+    color: var(--red);
+  }
+
+  #feedback-icon {
+    font-size: 1.2em;
+  }
+
+  @media (max-width: 480px) {
+    .quiz-body {
+      padding: 1rem;
+    }
+
+    .quiz-topbar {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+    }
+  }
+
+  #quiz-content-wrap {
+    transition: opacity 1s var(--ease-out);
+    opacity: 1;
+  }
+
+  #quiz-content-wrap.fade-out {
+    opacity: 0;
+  }
+
+  /* Input Area */
+  .quiz-input-area {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    margin-bottom: var(--space-lg);
+  }
+
+  .input-field-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm) var(--space-md);
+    transition: border-color var(--duration-fast);
+  }
+
+  .input-field-wrap:focus-within {
+    border-color: var(--cyan);
+  }
+
+  .prompt-arrow {
+    color: var(--green);
+    font-weight: bold;
+    margin-right: var(--space-sm);
+    user-select: none;
+  }
+
+  .quiz-answer-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+
+  .input-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+  }
+
+  .attempts-indicator {
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script>
+  // @ts-nocheck
+  import { questions } from '../scripts/questions.js';
+  import { typewrite, delay } from '../scripts/typewriter.js';
+
+  // State
+  let currentQuestion = 0;
+  let timerInterval = null;
+  let timeRemaining = 300; // 5 minutes in seconds
+  let isTimerRunning = false;
+
+  let isAlternativeMode = false;
+  let inputAttempts = 0;
+
+  // DOM refs (will be populated on init)
+  let timerDisplay, progressText, progressFill, questionDomain,
+      questionText, questionCursor, optionsContainer, feedbackEl,
+      feedbackIcon, feedbackTextEl, optionButtons,
+      inputArea, answerInput, btnSubmitAnswer, attemptsIndicator;
+
+  function initQuizRefs() {
+    timerDisplay = document.getElementById('timer-display');
+    progressText = document.getElementById('progress-text');
+    progressFill = document.getElementById('progress-fill');
+    questionDomain = document.getElementById('question-domain');
+    questionText = document.getElementById('question-text');
+    questionCursor = document.getElementById('question-cursor');
+    optionsContainer = document.getElementById('quiz-options');
+    feedbackEl = document.getElementById('quiz-feedback');
+    feedbackIcon = document.getElementById('feedback-icon');
+    feedbackTextEl = document.getElementById('feedback-text');
+    optionButtons = optionsContainer.querySelectorAll('.option-btn');
+
+    // Input Refs
+    inputArea = document.getElementById('quiz-input-area');
+    answerInput = document.getElementById('quiz-answer-input');
+    btnSubmitAnswer = document.getElementById('btn-submit-answer');
+    attemptsIndicator = document.getElementById('attempts-indicator');
+  }
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateTimerDisplay() {
+    if (!timerDisplay) return;
+    timerDisplay.textContent = formatTime(timeRemaining);
+
+    const timerEl = document.getElementById('quiz-timer');
+    if (timeRemaining <= 30) {
+      timerEl.className = 'quiz-timer danger';
+    } else if (timeRemaining <= 60) {
+      timerEl.className = 'quiz-timer warning';
+    }
+  }
+
+  function startTimer() {
+    if (isTimerRunning) return;
+    isTimerRunning = true;
+    timerInterval = setInterval(() => {
+      timeRemaining--;
+      updateTimerDisplay();
+      if (timeRemaining <= 0) {
+        clearInterval(timerInterval);
+        // Time's up — still proceed to anomaly
+        window.dispatchEvent(new CustomEvent('quiz:complete'));
+      }
+    }, 1000);
+  }
+
+  function pauseTimer() {
+    isTimerRunning = false;
+    clearInterval(timerInterval);
+    const timerEl = document.getElementById('quiz-timer');
+    if (timerEl) timerEl.classList.add('paused');
+  }
+
+  function getTimerState() {
+    return { timeRemaining, isTimerRunning };
+  }
+
+  async function showQuestion(index) {
+    if (index >= questions.length) {
+      // All 9 questions done — go to anomaly
+      pauseTimer();
+      window.dispatchEvent(new CustomEvent('quiz:complete'));
+      return;
+    }
+
+    const contentWrap = document.getElementById('quiz-content-wrap');
+
+    // Only apply fade-out transition for subsequent steps
+    if ((index > 0 || isAlternativeMode) && contentWrap) {
+      contentWrap.classList.add('fade-out');
+      // Wait for the fade-out to complete (1s of the 2s transition)
+      await delay(1000);
+    }
+
+    const baseQ = questions[index];
+    const q = isAlternativeMode ? baseQ.easier : baseQ;
+
+    // Update progress
+    progressText.textContent = `Question ${index + 1} / 10`;
+    progressFill.style.width = `${((index) / 10) * 100}%`;
+
+    // Update domain tag
+    questionDomain.textContent = q.domain;
+
+    // Hide feedback
+    feedbackEl.classList.remove('visible', 'correct-feedback', 'wrong-feedback');
+    feedbackEl.classList.add('hidden');
+
+    // Configure inputs vs options
+    if (q.type === 'input') {
+      optionsContainer.classList.add('hidden');
+      inputArea.classList.remove('hidden');
+      answerInput.value = '';
+      answerInput.placeholder = q.placeholder || 'Saisissez votre réponse...';
+      answerInput.disabled = false;
+      btnSubmitAnswer.disabled = false;
+      
+      // Update attempts display
+      attemptsIndicator.textContent = `${3 - inputAttempts} tentative(s) restante(s)`;
+    } else {
+      inputArea.classList.add('hidden');
+      optionsContainer.classList.remove('hidden');
+      
+      optionsContainer.classList.remove('locked');
+      optionButtons.forEach((btn, i) => {
+        btn.className = 'option-btn';
+        btn.querySelector('.option-text').textContent = q.options[i];
+        btn.style.animation = 'none';
+        btn.offsetHeight; // reflow
+        btn.style.animation = '';
+      });
+    }
+
+    // Fade back in (1s of the 2s transition)
+    if (contentWrap) {
+      contentWrap.classList.remove('fade-out');
+    }
+
+    // Typewrite question
+    questionText.textContent = '';
+    questionCursor.style.display = 'inline-block';
+    await typewrite(questionText, q.question, 25);
+    questionCursor.style.display = 'none';
+
+    if (q.type === 'input') {
+      answerInput.focus();
+    }
+  }
+
+  function handleAnswer(selectedIndex) {
+    const baseQ = questions[currentQuestion];
+    const q = isAlternativeMode ? baseQ.easier : baseQ;
+    const isCorrect = selectedIndex === q.correct;
+
+    // Lock options
+    optionsContainer.classList.add('locked');
+
+    // Highlight correct/wrong
+    optionButtons[q.correct].classList.add('correct');
+    if (!isCorrect) {
+      optionButtons[selectedIndex].classList.add('wrong');
+    }
+
+    // Show feedback
+    feedbackEl.classList.remove('hidden');
+    if (isCorrect) {
+      feedbackEl.className = 'quiz-feedback correct-feedback';
+      feedbackIcon.textContent = '✓';
+      feedbackTextEl.textContent = 'Bonne réponse';
+      feedbackEl.offsetHeight;
+      feedbackEl.classList.add('visible');
+
+      setTimeout(() => {
+        isAlternativeMode = false;
+        inputAttempts = 0;
+        currentQuestion++;
+        showQuestion(currentQuestion);
+      }, 1800);
+    } else {
+      feedbackEl.className = 'quiz-feedback wrong-feedback';
+      feedbackIcon.textContent = '✗';
+      
+      if (!isAlternativeMode && baseQ.easier) {
+        feedbackTextEl.textContent = 'Incorrect. Chargement d\'une version plus facile...';
+        feedbackEl.offsetHeight;
+        feedbackEl.classList.add('visible');
+        
+        setTimeout(() => {
+          isAlternativeMode = true;
+          inputAttempts = 0;
+          showQuestion(currentQuestion);
+        }, 2200);
+      } else {
+        feedbackTextEl.textContent = `Incorrect — la bonne réponse était : ${q.options[q.correct]}`;
+        feedbackEl.offsetHeight;
+        feedbackEl.classList.add('visible');
+
+        setTimeout(() => {
+          isAlternativeMode = false;
+          inputAttempts = 0;
+          currentQuestion++;
+          showQuestion(currentQuestion);
+        }, 2500);
+      }
+    }
+  }
+
+  function handleInputAnswer() {
+    if (inputArea.classList.contains('hidden') || answerInput.disabled) return;
+
+    const baseQ = questions[currentQuestion];
+    const q = isAlternativeMode ? baseQ.easier : baseQ;
+    const val = answerInput.value.trim().toLowerCase();
+
+    // Match any of acceptable answers
+    const isCorrect = q.correctAnswers.some(ans => val === ans.toLowerCase().trim());
+
+    if (isCorrect) {
+      answerInput.disabled = true;
+      btnSubmitAnswer.disabled = true;
+
+      feedbackEl.className = 'quiz-feedback correct-feedback';
+      feedbackIcon.textContent = '✓';
+      feedbackTextEl.textContent = 'Bonne réponse !';
+      feedbackEl.classList.remove('hidden');
+      feedbackEl.offsetHeight;
+      feedbackEl.classList.add('visible');
+
+      setTimeout(() => {
+        isAlternativeMode = false;
+        inputAttempts = 0;
+        currentQuestion++;
+        showQuestion(currentQuestion);
+      }, 1800);
+    } else {
+      inputAttempts++;
+      if (inputAttempts < 3) {
+        feedbackEl.className = 'quiz-feedback wrong-feedback';
+        feedbackIcon.textContent = '✗';
+        feedbackTextEl.textContent = `Incorrect (Tentative ${inputAttempts} / 3)`;
+        feedbackEl.classList.remove('hidden');
+        feedbackEl.offsetHeight;
+        feedbackEl.classList.add('visible');
+
+        attemptsIndicator.textContent = `${3 - inputAttempts} tentative(s) restante(s)`;
+        answerInput.value = '';
+        answerInput.focus();
+      } else {
+        answerInput.disabled = true;
+        btnSubmitAnswer.disabled = true;
+
+        feedbackEl.className = 'quiz-feedback wrong-feedback';
+        feedbackIcon.textContent = '✗';
+
+        if (!isAlternativeMode && baseQ.easier) {
+          feedbackTextEl.textContent = 'Incorrect (3/3). Chargement d\'une version plus facile...';
+          feedbackEl.classList.remove('hidden');
+          feedbackEl.offsetHeight;
+          feedbackEl.classList.add('visible');
+
+          setTimeout(() => {
+            isAlternativeMode = true;
+            inputAttempts = 0;
+            showQuestion(currentQuestion);
+          }, 2200);
+        } else {
+          feedbackTextEl.textContent = `Incorrect (3/3). La réponse était : ${q.correctAnswers[0]}`;
+          feedbackEl.classList.remove('hidden');
+          feedbackEl.offsetHeight;
+          feedbackEl.classList.add('visible');
+
+          setTimeout(() => {
+            isAlternativeMode = false;
+            inputAttempts = 0;
+            currentQuestion++;
+            showQuestion(currentQuestion);
+          }, 2500);
+        }
+      }
+    }
+  }
+
+  // Event delegation for option clicks
+  function setupOptionListeners() {
+    optionsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('.option-btn');
+      if (!btn || optionsContainer.classList.contains('locked')) return;
+      const index = parseInt(btn.dataset.index, 10);
+      handleAnswer(index);
+    });
+
+    answerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        handleInputAnswer();
+      }
+    });
+
+    btnSubmitAnswer.addEventListener('click', () => {
+      handleInputAnswer();
+    });
+
+    // Keyboard shortcuts 1-4
+    document.addEventListener('keydown', (e) => {
+      const phase = document.getElementById('phase-quiz');
+      if (!phase || !phase.classList.contains('active')) return;
+      if (optionsContainer.classList.contains('locked')) return;
+
+      // Ignore option shortcuts for input questions
+      const baseQ = questions[currentQuestion];
+      if (!baseQ) return;
+      const q = isAlternativeMode ? baseQ.easier : baseQ;
+      if (q.type === 'input') return;
+
+      const key = parseInt(e.key, 10);
+      if (key >= 1 && key <= 4) {
+        handleAnswer(key - 1);
+      }
+    });
+  }
+
+  // Public: called from index.astro orchestrator
+  window.quizEngine = {
+    start() {
+      initQuizRefs();
+      setupOptionListeners();
+      currentQuestion = 0;
+      timeRemaining = 300;
+      isAlternativeMode = false;
+      inputAttempts = 0;
+      startTimer();
+      showQuestion(0);
+    },
+    pauseTimer,
+    getTimerState,
+  };
+</script>

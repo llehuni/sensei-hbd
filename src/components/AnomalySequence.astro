@@ -1,0 +1,382 @@
+---
+/**
+ * Phase 3 — Anomaly Sequence
+ * After question 9, a series of fake loading steps builds suspense,
+ * then the "anomaly" is detected, freezing the timer and transitioning to the reveal.
+ */
+---
+
+<section id="phase-anomaly" class="phase" aria-label="Analyse en cours">
+  <div class="container">
+    <div class="terminal-window">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <span class="terminal-dot terminal-dot--red"></span>
+          <span class="terminal-dot terminal-dot--yellow"></span>
+          <span class="terminal-dot terminal-dot--green"></span>
+        </div>
+        <span class="terminal-title" id="anomaly-title">quiz-master — traitement</span>
+        <div class="terminal-dots" style="visibility: hidden;">
+          <span class="terminal-dot"></span>
+          <span class="terminal-dot"></span>
+          <span class="terminal-dot"></span>
+        </div>
+      </div>
+      <div class="terminal-body anomaly-body">
+        <!-- Timer carried over from quiz -->
+        <div class="anomaly-timer" id="anomaly-timer">
+          <span class="quiz-timer__icon">⏱</span>
+          <span id="anomaly-timer-display">--:--</span>
+        </div>
+
+        <!-- Output lines rendered here -->
+        <div class="anomaly-output" id="anomaly-output" aria-live="polite"></div>
+
+        <!-- Progress bar for verification step -->
+        <div class="anomaly-progress-container hidden" id="anomaly-progress-wrap">
+          <div class="progress-bar progress-bar--striped anomaly-progress">
+            <div class="progress-bar__fill" id="anomaly-progress-fill" style="width: 0%"></div>
+          </div>
+          <span class="anomaly-progress-label" id="anomaly-progress-label">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .anomaly-body {
+    padding: 1.5rem 2rem 2rem;
+    min-height: 400px;
+    position: relative;
+  }
+
+  .anomaly-timer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    color: var(--cyan);
+    margin-bottom: var(--space-lg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .anomaly-timer.frozen {
+    color: var(--yellow);
+  }
+
+  .anomaly-output {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .anomaly-output :global(.a-line) {
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    line-height: 2;
+    font-size: var(--font-size-sm);
+  }
+
+  .anomaly-output :global(.a-line.show) {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .anomaly-output :global(.a-line.big) {
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    line-height: 2.2;
+  }
+
+  .anomaly-output :global(.a-line.huge) {
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+    line-height: 2.5;
+  }
+
+  .anomaly-output :global(.a-line .check) {
+    color: var(--green);
+  }
+
+  .anomaly-output :global(.a-line .warn) {
+    color: var(--yellow);
+  }
+
+  .anomaly-output :global(.a-line .info) {
+    color: var(--cyan);
+  }
+
+  .anomaly-output :global(.a-line .err) {
+    color: var(--red);
+  }
+
+  .anomaly-output :global(.a-spinner) {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: var(--space-sm);
+  }
+
+  .anomaly-progress-container {
+    margin-top: var(--space-md);
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .anomaly-progress-container.visible {
+    opacity: 1;
+  }
+
+  .anomaly-progress {
+    flex: 1;
+    height: 6px;
+  }
+
+  .anomaly-progress-label {
+    font-size: var(--font-size-sm);
+    color: var(--cyan);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-width: 3em;
+    text-align: right;
+  }
+
+  /* Glitch effect */
+  .anomaly-output :global(.glitch) {
+    animation: glitch 0.4s ease-in-out 3;
+  }
+
+  /* Slow fade for final message */
+  .anomaly-output :global(.slow-reveal) {
+    transition: opacity 1.5s ease, transform 1s ease;
+  }
+
+  @media (max-width: 480px) {
+    .anomaly-body {
+      padding: 1rem;
+      min-height: 350px;
+    }
+  }
+</style>
+
+<script>
+  import { typewrite, delay, addCursor, removeCursor } from '../scripts/typewriter.js';
+
+  const output = () => document.getElementById('anomaly-output');
+  const progressWrap = () => document.getElementById('anomaly-progress-wrap');
+  const progressFill = () => document.getElementById('anomaly-progress-fill');
+  const progressLabel = () => document.getElementById('anomaly-progress-label');
+  const timerDisplay = () => document.getElementById('anomaly-timer-display');
+  const timerEl = () => document.getElementById('anomaly-timer');
+
+  // Timer state carried from quiz
+  let frozenTime = '--:--';
+  let timerInterval = null;
+  let timeLeft = 0;
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60).toString().padStart(2, '0');
+    const sec = (s % 60).toString().padStart(2, '0');
+    return `${m}:${sec}`;
+  }
+
+  function startCountdown(initialTime) {
+    timeLeft = initialTime;
+    timerDisplay().textContent = formatTime(timeLeft);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      if (timeLeft < 0) timeLeft = 0;
+      timerDisplay().textContent = formatTime(timeLeft);
+    }, 1000);
+  }
+
+  function freezeTimer() {
+    clearInterval(timerInterval);
+    frozenTime = formatTime(timeLeft);
+    timerEl().classList.add('frozen');
+  }
+
+  /**
+   * Adds a line to the output.
+   */
+  function addLine(html, className = '') {
+    const div = document.createElement('div');
+    div.className = `a-line ${className}`;
+    div.innerHTML = html;
+    output().appendChild(div);
+    // Trigger show
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        div.classList.add('show');
+      });
+    });
+    return div;
+  }
+
+  /**
+   * Types text into a new line element.
+   */
+  async function typeLine(text, className = '', speed = 30) {
+    const div = document.createElement('div');
+    div.className = `a-line ${className}`;
+    div.style.opacity = '1';
+    div.style.transform = 'none';
+    output().appendChild(div);
+    await typewrite(div, text, speed);
+    return div;
+  }
+
+  /**
+   * Animated progress bar from 0 to target percentage.
+   */
+  async function animateProgress(steps) {
+    const wrap = progressWrap();
+    const fill = progressFill();
+    const label = progressLabel();
+
+    wrap.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      wrap.classList.add('visible');
+    });
+
+    for (const step of steps) {
+      await delay(step.delay || 600);
+      fill.style.width = `${step.value}%`;
+      label.textContent = `${step.value}%`;
+    }
+  }
+
+  /**
+   * Main anomaly sequence.
+   */
+  async function runAnomalySequence(initialTime) {
+    // Start the timer countdown (carried from quiz)
+    startCountdown(initialTime);
+
+    await delay(500);
+
+    // Step 1: Completion message
+    addLine('<span class="check">✓</span> Excellent.', 'big');
+    await delay(1200);
+    addLine('<span class="info">9 / 10</span> terminées.', '');
+    await delay(1500);
+    addLine('', '');
+    await typeLine('Préparation de la dernière question...', '');
+    await delay(1200);
+
+    // Step 2: Loading sequence
+    addLine('', '');
+    const loadSteps = [
+      { text: 'Téléchargement', icon: 'spinner' },
+      { text: 'Connexion', icon: 'dots' },
+      { text: 'Synchronisation', icon: 'spinner' },
+      { text: 'Analyse', icon: 'dots' },
+      { text: 'Préparation', icon: 'check' },
+    ];
+
+    for (const step of loadSteps) {
+      let html;
+      if (step.icon === 'spinner') {
+        html = `<span class="a-spinner"></span> ${step.text}...`;
+      } else if (step.icon === 'dots') {
+        html = `<span class="info">›</span> ${step.text}...`;
+      } else {
+        html = `<span class="check">✓</span> ${step.text}`;
+      }
+      const line = addLine(html);
+      await delay(800);
+
+      // Replace spinner with checkmark after delay
+      if (step.icon !== 'check') {
+        line.innerHTML = `<span class="check">✓</span> ${step.text}`;
+      }
+    }
+
+    await delay(1000);
+    addLine('', '');
+
+    // Step 3: Verification
+    await typeLine('Vérification du participant...', '');
+    await delay(800);
+
+    // Progress bar
+    await animateProgress([
+      { value: 20, delay: 500 },
+      { value: 45, delay: 700 },
+      { value: 73, delay: 800 },
+      { value: 99, delay: 1000 },
+      { value: 100, delay: 600 },
+    ]);
+
+    await delay(800);
+
+    // Hide progress
+    progressWrap().style.transition = 'opacity 0.5s';
+    progressWrap().style.opacity = '0';
+    await delay(600);
+
+    // Step 4: Date detection
+    addLine('', '');
+    await typeLine('Date système détectée...', '');
+    await delay(1500);
+
+    await typeLine('Analyse du calendrier...', '');
+    await delay(1500);
+
+    addLine('<span class="check">✓</span> <span class="warn">Correspondance trouvée.</span>', 'big');
+    await delay(1200);
+
+    // Step 5: Freeze timer
+    freezeTimer();
+    addLine('', '');
+    addLine('<span class="warn">⏸ Temps en pause.</span>', 'big');
+    await delay(2000);
+
+    addLine('', '');
+    await typeLine('La dernière question est momentanément indisponible.', '');
+    await delay(3000);
+
+    // Step 6: Pattern detected
+    addLine('', '');
+    const motifLine = addLine('<span class="warn">Motif détecté...</span>', 'big glitch');
+    await delay(2000);
+
+    addLine('', '');
+
+    // Step 7: Final message
+    const finalDiv = document.createElement('div');
+    finalDiv.className = 'a-line huge slow-reveal';
+    finalDiv.style.color = 'var(--text-primary)';
+    output().appendChild(finalDiv);
+    await typewrite(finalDiv, 'Aujourd\'hui n\'est pas un jour comme les autres.', 50);
+    finalDiv.classList.add('show');
+    await delay(2500);
+
+    // Step 8: Fade to black
+    const anomalyPhase = document.getElementById('phase-anomaly');
+    anomalyPhase.style.transition = 'opacity 2s ease';
+    anomalyPhase.style.opacity = '0';
+    await delay(2500);
+
+    // Dispatch event for reveal
+    window.dispatchEvent(new CustomEvent('anomaly:complete'));
+  }
+
+  // Public API
+  window.anomalySequence = {
+    start(initialTime) {
+      return runAnomalySequence(initialTime);
+    },
+  };
+</script>

@@ -1,11 +1,113 @@
 ---
-import Welcome from '../components/Welcome.astro';
 import Layout from '../layouts/Layout.astro';
-
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+import WelcomeScreen from '../components/WelcomeScreen.astro';
+import QuizEngine from '../components/QuizEngine.astro';
+import AnomalySequence from '../components/AnomalySequence.astro';
+import RevealScreen from '../components/RevealScreen.astro';
+import StatusViewer from '../components/StatusViewer.astro';
 ---
 
-<Layout>
-	<Welcome />
+<Layout title="Quiz Master — Challenge #2026">
+  <main class="app-container">
+    <WelcomeScreen />
+    <QuizEngine />
+    <AnomalySequence />
+    <RevealScreen />
+    <StatusViewer />
+  </main>
 </Layout>
+
+<style>
+  .app-container {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background-color: var(--bg-deep);
+  }
+</style>
+
+<script>
+  // State Machine for the phases
+  const PHASES = {
+    WELCOME: 'phase-welcome',
+    QUIZ: 'phase-quiz',
+    ANOMALY: 'phase-anomaly',
+    REVEAL: 'phase-reveal',
+    STATUS: 'phase-status'
+  };
+
+  let currentActivePhase = PHASES.WELCOME;
+
+  function transitionTo(targetPhaseId) {
+    const currentEl = document.getElementById(currentActivePhase);
+    const targetEl = document.getElementById(targetPhaseId);
+
+    if (currentEl) {
+      currentEl.classList.remove('active');
+    }
+    if (targetEl) {
+      targetEl.classList.add('active');
+      // Scroll to top
+      window.scrollTo(0, 0);
+    }
+    currentActivePhase = targetPhaseId;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const btnStart = document.getElementById('btn-start');
+    const btnGift = document.getElementById('btn-gift');
+
+    // 1. Welcome -> Quiz
+    if (btnStart) {
+      btnStart.addEventListener('click', () => {
+        transitionTo(PHASES.QUIZ);
+        if (window.quizEngine) {
+          window.quizEngine.start();
+        }
+      });
+    }
+
+    // 2. Quiz -> Anomaly
+    window.addEventListener('quiz:complete', () => {
+      let timeLeft = 300; // default fallback 5m
+      if (window.quizEngine) {
+        const state = window.quizEngine.getTimerState();
+        timeLeft = state.timeRemaining;
+        window.quizEngine.pauseTimer();
+      }
+      
+      transitionTo(PHASES.ANOMALY);
+      
+      if (window.anomalySequence) {
+        window.anomalySequence.start(timeLeft);
+      }
+    });
+
+    // 3. Anomaly -> Reveal
+    window.addEventListener('anomaly:complete', () => {
+      transitionTo(PHASES.REVEAL);
+      if (window.revealScreen) {
+        window.revealScreen.start();
+      }
+    });
+
+    // 4. Reveal -> Status
+    if (btnGift) {
+      btnGift.addEventListener('click', () => {
+        transitionTo(PHASES.STATUS);
+        if (window.statusViewer) {
+          window.statusViewer.start();
+        }
+      });
+    }
+
+    // 5. Status -> Reveal (Close status)
+    window.addEventListener('status:close', () => {
+      if (window.statusViewer) {
+        window.statusViewer.stop();
+      }
+      transitionTo(PHASES.REVEAL);
+    });
+  });
+</script>
